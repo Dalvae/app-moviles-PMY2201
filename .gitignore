@@ -1,3 +1,30 @@
+# gradle
 .gradle/
 build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# kotlin
+.kotlin/
+*.class
+*.jar
+
+# intellij
 .idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# android studio (para las proximas semanas)
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# sistema y editores
+.DS_Store
+*.swp
+.vscode/
+
