@@ -1,4 +1,6 @@
-enum class EstadoPedido(val texto: String) {
+enum class EstadoPedido(
+    val texto: String,
+) {
     PREPARACION("Preparacion"),
     EN_CAMINO("En Camino"),
     ENTREGADO("Entregado"),
@@ -9,7 +11,10 @@ const val MINIMO_DESCUENTO = 3 // mas de 3 pizzas tiene descuento
 const val PORCENTAJE_DESCUENTO = 10
 
 // una linea del carrito: que pizza y cuantas
-data class ItemPedido(val pizza: Pizza, val cantidad: Int) {
+data class ItemPedido(
+    val pizza: Pizza,
+    val cantidad: Int,
+) {
     val subtotal: Int get() = pizza.precioUnitario * cantidad
 }
 

@@ -4,7 +4,9 @@ data class Repartidor(
     var pedidosAsignados: Int = 0, // var porque sube cada vez que se le asigna un pedido
 )
 
-class Reparto(private val repartidores: List<Repartidor>) {
+class Reparto(
+    private val repartidores: List<Repartidor>,
+) {
     // le paso el pedido al repartidor disponible con menos pedidos, si no hay ninguno devuelve null
     fun asignar(): Repartidor? {
         val elegido = repartidores.filter { it.disponible }.minByOrNull { it.pedidosAsignados }

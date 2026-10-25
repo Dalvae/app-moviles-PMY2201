@@ -1,5 +1,7 @@
 // stock de ingredientes de la pizzeria
-class Inventario(stockInicial: Map<String, Int>) {
+class Inventario(
+    stockInicial: Map<String, Int>,
+) {
     // es val porque siempre es el mismo mapa, lo que cambia son las cantidades adentro (por eso mutable)
     private val stock = stockInicial.toMutableMap()
 

@@ -1,13 +1,19 @@
 // mi primera app en kotlin: pedidos de la pizzeria por consola
 // uso readlnOrNull porque devuelve null si no hay entrada, asi no se cae
 
-fun leerTexto(mensaje: String, porDefecto: String): String {
+fun leerTexto(
+    mensaje: String,
+    porDefecto: String,
+): String {
     print(mensaje)
     val texto = readlnOrNull()?.trim()
     return if (texto.isNullOrEmpty()) porDefecto else texto
 }
 
-fun leerEntero(mensaje: String, porDefecto: Int): Int {
+fun leerEntero(
+    mensaje: String,
+    porDefecto: Int,
+): Int {
     print(mensaje)
     return readlnOrNull()?.trim()?.toIntOrNull() ?: porDefecto
 }
@@ -78,12 +84,20 @@ fun imprimirResumen(pedido: Pedido) {
     println("Telefono:    ${pedido.cliente.telefono}")
     println("--- Pizzas ---")
     for (item in pedido.items) {
-        println("  ${item.cantidad} x ${item.pizza.nombrePizza.padEnd(14)} ${pesos(item.pizza.precioUnitario).padStart(8)} = ${pesos(item.subtotal)}")
+        println(
+            "  ${item.cantidad} x ${item.pizza.nombrePizza.padEnd(
+                14,
+            )} ${pesos(item.pizza.precioUnitario).padStart(8)} = ${pesos(item.subtotal)}",
+        )
     }
     println("--- Detalle ---")
     println("Cantidad:    ${pedido.cantidadPizzas} pizzas")
     println("Subtotal:    ${pesos(pedido.subtotal)}")
-    if (pedido.tieneDescuento) println("Descuento:   -${pesos(pedido.descuento)} ($PORCENTAJE_DESCUENTO% por mas de $MINIMO_DESCUENTO pizzas)")
+    if (pedido.tieneDescuento) {
+        println(
+            "Descuento:   -${pesos(pedido.descuento)} ($PORCENTAJE_DESCUENTO% por mas de $MINIMO_DESCUENTO pizzas)",
+        )
+    }
     println("Total:       ${pesos(pedido.totalPedido)}")
     println("Estado:      ${pedido.estadoPedido.texto}")
     println("Repartidor:  ${pedido.repartidor?.nombre ?: "sin asignar"}")
@@ -91,12 +105,23 @@ fun imprimirResumen(pedido: Pedido) {
 }
 
 fun main() {
-    val inventario = Inventario(
-        mapOf("masa" to 10, "salsa" to 10, "queso" to 20, "pepperoni" to 8, "tomate" to 8, "aceitunas" to 4, "pimenton" to 6, "champinones" to 6)
-    )
-    val reparto = Reparto(
-        listOf(Repartidor("Matias"), Repartidor("Camila"), Repartidor("Joaquin", disponible = false))
-    )
+    val inventario =
+        Inventario(
+            mapOf(
+                "masa" to 10,
+                "salsa" to 10,
+                "queso" to 20,
+                "pepperoni" to 8,
+                "tomate" to 8,
+                "aceitunas" to 4,
+                "pimenton" to 6,
+                "champinones" to 6,
+            ),
+        )
+    val reparto =
+        Reparto(
+            listOf(Repartidor("Matias"), Repartidor("Camila"), Repartidor("Joaquin", disponible = false)),
+        )
 
     println("=== Pizzeria - registro de pedido ===")
     println("Inventario inicial:")
