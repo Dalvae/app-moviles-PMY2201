@@ -1,13 +1,13 @@
 # gradle
 .gradle/
 build/
-!gradle/wrapper/gradle-wrapper.jar
 local.properties
 
 # kotlin
 .kotlin/
 *.class
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 
 # intellij
 .idea/

@@ -15,9 +15,14 @@ dependencies {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
 }
 
 application {
     mainClass.set("MainKt")
+}
+
+// para que ./gradlew run deje escribir en la consola
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }
