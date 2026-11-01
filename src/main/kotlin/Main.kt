@@ -1,5 +1,8 @@
-// mi primera app en kotlin: pedidos de la pizzeria por consola
-// uso readlnOrNull porque devuelve null si no hay entrada, asi no se cae
+// semana 2: la misma pizzeria de la semana 1 pero con todo lo de utilidades de kotlin
+// sigo usando readlnOrNull para que no se caiga si no escriben nada
+
+const val TELEFONO_INVALIDO = "(000) 000-0000"
+const val CORREO_INVALIDO = "correo@invalido.com"
 
 fun leerTexto(
     mensaje: String,
@@ -10,6 +13,12 @@ fun leerTexto(
     return if (texto.isNullOrEmpty()) porDefecto else texto
 }
 
+// devuelve null si lo dejan vacio (para las notas que son opcionales)
+fun leerOpcional(mensaje: String): String? {
+    print(mensaje)
+    return readlnOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+}
+
 fun leerEntero(
     mensaje: String,
     porDefecto: Int,
@@ -18,137 +27,225 @@ fun leerEntero(
     return readlnOrNull()?.trim()?.toIntOrNull() ?: porDefecto
 }
 
-// paso 2: el telefono tiene que ser de 9 digitos, si no uso uno por defecto
-fun leerTelefono(): String {
-    print("Telefono (9 digitos): ")
-    val ingresado = readlnOrNull()?.trim()
-    return if (ingresado != null && ingresado.length == 9 && ingresado.all { it.isDigit() }) {
-        ingresado
-    } else {
-        println("  Telefono invalido, se deja como 000000000")
-        "000000000"
+// paso 1 strings: celular chileno, acepta 912345678 o +56912345678 (con o sin espacios)
+fun validarTelefono(texto: String): String {
+    val limpio = texto.replace(" ", "")
+    if (!Regex("^(\\+?56)?9\\d{8}$").matches(limpio)) {
+        println("  Telefono invalido, queda $TELEFONO_INVALIDO")
+        return TELEFONO_INVALIDO
     }
+    val numero = limpio.takeLast(9)
+    return "+56 ${numero[0]} ${numero.substring(1, 5)} ${numero.substring(5)}"
+}
+
+fun validarCorreo(texto: String): String {
+    // tiene que tener algo@algo.algo, no es perfecto pero sirve
+    val esValido = Regex("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$").matches(texto)
+    if (!esValido) println("  Correo invalido, queda $CORREO_INVALIDO")
+    return if (esValido) texto.lowercase() else CORREO_INVALIDO
 }
 
 fun registrarCliente(): Cliente {
     println("--- Datos del cliente ---")
     val nombre = leerTexto("Nombre: ", "Sin nombre")
+    val telefono = validarTelefono(leerTexto("Telefono (ej: 912345678): ", ""))
+    val correo = validarCorreo(leerTexto("Correo: ", ""))
     val direccion = leerTexto("Direccion de entrega: ", "Sin direccion")
-    val telefono = leerTelefono()
-    val cliente = Cliente(nombre, direccion, telefono)
-    println("Cliente registrado: ${cliente.nombre} | ${cliente.direccion} | ${cliente.telefono}")
-    return cliente
+    return Cliente(nombre, telefono, correo, direccion)
 }
 
 fun mostrarMenu() {
-    println()
     println("--- Menu ---")
-    menuPizzas.forEachIndexed { i, p -> println("  ${i + 1}. ${p.nombrePizza.padEnd(14)} ${pesos(p.precioUnitario)}") }
+    menu.forEachIndexed { i, producto -> println("  ${i + 1}. ${producto.detallarProducto()}") }
 }
 
-fun elegirPizza(): Pizza {
-    val opcion = leerEntero("Elige una pizza (1-${menuPizzas.size}): ", 1)
-    // si pone un numero fuera del menu queda la primera
-    return menuPizzas.getOrElse(opcion - 1) {
-        println("  Opcion invalida, se deja ${menuPizzas.first().nombrePizza}")
-        menuPizzas.first()
-    }
-}
-
-// arma el carrito, si pide la misma pizza dos veces se suman en una sola linea
-fun armarCarrito(): List<ItemPedido> {
-    val carrito = mutableListOf<ItemPedido>()
-    mostrarMenu()
+// cada pizza va una vez en la lista, si pide 2 pepperoni van 2 entradas
+fun armarCarrito(): List<Producto> {
+    val carrito = mutableListOf<Producto>()
     do {
-        val pizza = elegirPizza()
-        val cantidad = leerEntero("Cantidad de ${pizza.nombrePizza}: ", 1).coerceAtLeast(1)
-        val i = carrito.indexOfFirst { it.pizza == pizza }
-        if (i >= 0) {
-            carrito[i] = carrito[i].copy(cantidad = carrito[i].cantidad + cantidad)
-        } else {
-            carrito.add(ItemPedido(pizza, cantidad))
-        }
-        println("  Carrito: " + carrito.joinToString(", ") { "${it.cantidad} ${it.pizza.nombrePizza}" })
+        val opcion = leerEntero("Elige una pizza (1-${menu.size}): ", 1)
+        val producto =
+            menu.getOrElse(opcion - 1) {
+                println("  Opcion invalida, se deja ${menu.first().nombre}")
+                menu.first()
+            }
+        val cantidad = leerEntero("Cantidad de ${producto.nombre}: ", 1).coerceAtLeast(1)
+        repeat(cantidad) { carrito.add(producto) }
+        println("  Llevas ${carrito.size} pizzas")
         val otra = leerTexto("Agregar otra pizza? (s/n): ", "n").lowercase()
     } while (otra == "s")
     return carrito
 }
 
+// paso 4: con try-catch, si escriben letras o un numero negativo se pide de nuevo
+fun leerCostoEnvio(): Int {
+    while (true) {
+        print("Costo de envio (enter = $1.500): ")
+        val texto = readlnOrNull()?.trim()
+        if (texto.isNullOrEmpty()) return 1500
+        try {
+            val costo = texto.toInt()
+            if (costo < 0) throw IllegalArgumentException("El costo no puede ser negativo")
+            return costo
+        } catch (e: NumberFormatException) {
+            println("  '$texto' no es un numero valido, escribelo sin puntos (ej: 1500)")
+        } catch (e: IllegalArgumentException) {
+            println("  ${e.message}, intenta de nuevo")
+        }
+    }
+}
+
+// paso 4 tambien: reponer stock a mano, cantidad negativa o letras se rechazan
+fun reabastecer(inventario: Inventario) {
+    println("--- Reponer inventario (enter para saltar) ---")
+    val ingrediente = leerOpcional("Ingrediente: ") ?: return
+    print("Cantidad a agregar de $ingrediente: ")
+    val texto = readlnOrNull()?.trim() ?: ""
+    try {
+        inventario.agregar(ingrediente, texto.toInt())
+        println("  Listo, ahora hay ${inventario.cantidad(ingrediente)} de $ingrediente")
+    } catch (e: NumberFormatException) {
+        println("  '$texto' no es una cantidad valida, no se agrego nada")
+    } catch (e: IllegalArgumentException) {
+        println("  ${e.message}, no se agrego nada")
+    }
+}
+
+// paso 5: el resumen que le queda al cliente y a la pizzeria
 fun imprimirResumen(pedido: Pedido) {
+    val totales = pedido.calcularTotal()
+    val cliente = pedido.cliente
     println()
-    println("========== RESUMEN DEL PEDIDO ==========")
-    println("Pedido nro ${pedido.idPedido}")
-    println("--- Cliente ---")
-    println("Nombre:      ${pedido.cliente.nombre}")
-    println("Direccion:   ${pedido.cliente.direccion}")
-    println("Telefono:    ${pedido.cliente.telefono}")
-    println("--- Pizzas ---")
-    for (item in pedido.items) {
-        println(
-            "  ${item.cantidad} x ${item.pizza.nombrePizza.padEnd(
-                14,
-            )} ${pesos(item.pizza.precioUnitario).padStart(8)} = ${pesos(item.subtotal)}",
-        )
+    println("============ RESUMEN DEL PEDIDO ${pedido.id} ============")
+    println("Cliente:    ${cliente.nombre}")
+    println("Telefono:   ${cliente.telefono}")
+    println("Correo:     ${cliente.correo}")
+    println("Direccion:  ${cliente.direccion}")
+    println("--- Productos ---")
+    for ((producto, cantidad) in pedido.cantidades()) {
+        val linea = "${producto.nombre.padEnd(14)} ${pesos(producto.precio).padStart(8)} x $cantidad"
+        println("  $linea = ${pesos(producto.precio * cantidad)}")
     }
-    println("--- Detalle ---")
-    println("Cantidad:    ${pedido.cantidadPizzas} pizzas")
-    println("Subtotal:    ${pesos(pedido.subtotal)}")
-    if (pedido.tieneDescuento) {
-        println(
-            "Descuento:   -${pesos(pedido.descuento)} ($PORCENTAJE_DESCUENTO% por mas de $MINIMO_DESCUENTO pizzas)",
-        )
+    println("--- Totales ---")
+    println("Subtotal:   ${pesos(totales.subtotal)}")
+    if (totales.descuento > 0) {
+        println("Descuento:  -${pesos(totales.descuento)} ($PORCENTAJE_DESCUENTO% por mas de $MINIMO_DESCUENTO pizzas)")
+    } else {
+        println("Descuento:  $0")
     }
-    println("Total:       ${pesos(pedido.totalPedido)}")
-    println("Estado:      ${pedido.estadoPedido.texto}")
-    println("Repartidor:  ${pedido.repartidor?.nombre ?: "sin asignar"}")
-    println("========================================")
+    println("IVA ($PORCENTAJE_IVA%):  ${pesos(totales.impuesto)}")
+    println("Envio:      ${pesos(pedido.costoEnvio)}")
+    println("TOTAL:      ${pesos(totales.total)}")
+    println("--- Estado ---")
+    println("Estado:     ${pedido.estado.texto}")
+    println("Repartidor: ${pedido.repartidor?.nombre ?: "sin asignar"}")
+    println("Notas:      ${pedido.notas ?: "Sin notas"}")
+    println("=================================================")
+}
+
+// paso 1 arreglos: reporte de todos los pedidos del dia con un for
+fun reporteDelDia(pedidos: Array<Pedido>) {
+    println()
+    println("=============== PEDIDOS DEL DIA ===============")
+    for (pedido in pedidos) {
+        val pizzas = pedido.cantidades().entries.joinToString(", ") { "${it.value} ${it.key.nombre}" }
+        println("#${pedido.id} ${pedido.cliente.nombre.padEnd(16)} ${pesos(pedido.calcularTotal().total).padStart(9)}  ${pedido.estado.texto}")
+        println("      $pizzas")
+    }
+    val completados = pedidos.filter { it.estaCompletado() }
+    val pendientes = pedidos.filter { it.estado == EstadoPedido.EN_PREPARACION }
+    println("Completados (${completados.size}): ${completados.joinToString(", ") { "#${it.id}" }}")
+    println("Pendientes (${pendientes.size}): ${pendientes.joinToString(", ") { "#${it.id}" }}")
+    println("Vendido en el dia: ${pesos(completados.sumOf { it.calcularTotal().total })}")
 }
 
 fun main() {
     val inventario =
         Inventario(
             mapOf(
-                "masa" to 10,
-                "salsa" to 10,
-                "queso" to 20,
+                "masa" to 12,
+                "salsa" to 12,
+                "queso" to 24,
                 "pepperoni" to 8,
                 "tomate" to 8,
-                "aceitunas" to 4,
+                "aceitunas" to 3,
                 "pimenton" to 6,
                 "champinones" to 6,
             ),
         )
-    val reparto =
-        Reparto(
-            listOf(Repartidor("Matias"), Repartidor("Camila"), Repartidor("Joaquin", disponible = false)),
+    val repartidores =
+        listOf(
+            Repartidor("Matias", "+56 9 8123 4567", 2.5),
+            Repartidor("Camila", "+56 9 7765 4321", 1.2),
+            Repartidor("Joaquin", "+56 9 6543 2109", 0.8, disponible = false),
         )
 
-    println("=== Pizzeria - registro de pedido ===")
-    println("Inventario inicial:")
+    // pedidos que ya habian llegado antes en el dia (para el reporte)
+    val anteriores =
+        listOf(
+            Pedido(1001, Cliente("Valentina Rojas", "+56 9 5555 1234", "vale.rojas@gmail.com", "Los Aromos 123"), listOf(menu[0], menu[1]), estadoInicial = EstadoPedido.LISTO),
+            Pedido(1002, Cliente("Benjamin Soto", TELEFONO_INVALIDO, CORREO_INVALIDO, "Av. Grecia 456"), listOf(menu[2]), notas = "sin aceitunas", estadoInicial = EstadoPedido.EN_CAMINO),
+            Pedido(1003, Cliente("Fernanda Diaz", "+56 9 4444 9876", "fer.diaz@outlook.com", "Pasaje 7 #89"), listOf(menu[3], menu[3], menu[0], menu[1])),
+        )
+
+    println("=== Pizzeria - semana 2 ===")
+    println("Inventario al abrir:")
     inventario.mostrar()
     println()
+    mostrarMenu()
+    println()
+
     val cliente = registrarCliente()
     val carrito = armarCarrito()
+    val notas = leerOpcional("Notas para el pedido (enter si no hay): ")
+    val envio = leerCostoEnvio()
+    val pedido = Pedido(1004, cliente, carrito, notas, envio)
 
-    val pedido = Pedido((1000..9999).random(), cliente, carrito)
-
-    // paso 4: verificar stock antes de confirmar
     println()
-    if (inventario.reservar(pedido.items)) {
-        println("Hay ingredientes suficientes, pedido confirmado.")
-        pedido.repartidor = reparto.asignar()
-        if (pedido.repartidor == null) println("No hay repartidores disponibles por ahora.")
+    if (inventario.hayStockPara(pedido.productos)) {
+        inventario.reservar(pedido.productos)
+        pedido.cambiarEstado(EstadoPedido.LISTO)
+        val repartidor = repartidorMasCercano(repartidores)
+        if (repartidor != null) {
+            println("  Se asigna a ${repartidor.nombre} que esta a ${repartidor.distanciaKm} km")
+            repartidor.tomarPedido(pedido)
+        } else {
+            println("  No hay repartidores libres, queda listo en el local")
+        }
     } else {
-        pedido.estadoPedido = EstadoPedido.RECHAZADO
-        println("No hay ingredientes suficientes, el pedido no se puede completar. Faltan:")
-        inventario.faltantes(pedido.items).forEach { (ingrediente, falta) -> println("  $ingrediente: $falta") }
+        pedido.cambiarEstado(EstadoPedido.RECHAZADO)
     }
+
+    // let: solo se manda la confirmacion si el correo es valido
+    cliente.correo.takeIf { it != CORREO_INVALIDO }?.let {
+        println("  Confirmacion enviada a $it")
+    } ?: println("  No se envio confirmacion porque el correo no es valido")
 
     imprimirResumen(pedido)
 
+    val delDia = arrayOf(*anteriores.toTypedArray(), pedido)
+    reporteDelDia(delDia)
+
+    // el repartidor vuelve y entrega
     println()
-    println("Inventario despues del pedido:")
+    pedido.repartidor?.let { it.entregarPedido(pedido) }
+
+    // paso 2: lote para la tarde, si no alcanza el stock salta la excepcion
+    println()
+    println("--- Lote para la tarde: 3 Cuatro Quesos ---")
+    try {
+        val usado = inventario.prepararLote(menu[1].ingredientes, 3)
+        println("  Se uso: " + usado.entries.joinToString(", ") { "${it.value} de ${it.key}" })
+    } catch (e: IllegalStateException) {
+        println("  ${e.message}")
+    }
+
+    println()
+    reabastecer(inventario)
+
+    println()
+    println("Inventario al cierre:")
     inventario.mostrar()
     println("Repartidores:")
-    reparto.mostrar()
+    repartidores.forEach { println("  ${it.describir()}") }
 }
