@@ -27,29 +27,69 @@ fun leerEntero(
     return readlnOrNull()?.trim()?.toIntOrNull() ?: porDefecto
 }
 
-// paso 1 strings: celular chileno, acepta 912345678 o +56912345678 (con o sin espacios)
-fun validarTelefono(texto: String): String {
-    val limpio = texto.replace(" ", "")
-    if (!Regex("^(\\+?56)?9\\d{8}$").matches(limpio)) {
-        println("  Telefono invalido, queda $TELEFONO_INVALIDO")
-        return TELEFONO_INVALIDO
-    }
-    val numero = limpio.takeLast(9)
-    return "+56 ${numero[0]} ${numero.substring(1, 5)} ${numero.substring(5)}"
+// paso 1 strings: celular chileno. el +56 9 ya va puesto en la pregunta,
+// asi que basta con los 8 numeros. si igual lo escriben completo tambien sirve
+fun completarTelefono(texto: String): String? {
+    val numeros = texto.filter { it.isDigit() }
+    val nueve =
+        when {
+            numeros.length == 8 -> "9$numeros"
+            numeros.length == 9 && numeros.startsWith("9") -> numeros
+            numeros.length == 11 && numeros.startsWith("569") -> numeros.drop(2)
+            else -> return null
+        }
+    return "+56 ${nueve[0]} ${nueve.substring(1, 5)} ${nueve.substring(5)}"
 }
 
-fun validarCorreo(texto: String): String {
-    // tiene que tener algo@algo.algo, no es perfecto pero sirve
-    val esValido = Regex("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$").matches(texto)
-    if (!esValido) println("  Correo invalido, queda $CORREO_INVALIDO")
-    return if (esValido) texto.lowercase() else CORREO_INVALIDO
+// le doy 2 intentos, si sigue malo queda el valor por defecto como pide el enunciado
+fun pedirTelefono(): String {
+    repeat(2) {
+        val texto = leerTexto("Telefono: +56 9 ", "")
+        val telefono = completarTelefono(texto)
+        if (telefono != null) {
+            println("  -> $telefono")
+            return telefono
+        }
+        println("  Tienen que ser 8 numeros, ej: 1234 5678")
+    }
+    println("  Queda $TELEFONO_INVALIDO")
+    return TELEFONO_INVALIDO
+}
+
+val dominios = listOf("gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "duocuc.cl", "icloud.com")
+
+// si no ponen @ le agrego @gmail.com, y si ponen @hot o @gm lo completo con el dominio que calza
+fun completarCorreo(texto: String): String {
+    val correo = texto.lowercase().replace(" ", "")
+    if (correo.isEmpty()) return correo
+    if (!correo.contains("@")) return "$correo@gmail.com"
+    val usuario = correo.substringBefore("@")
+    val dominio = correo.substringAfter("@")
+    if (dominio.isEmpty()) return "$usuario@gmail.com"
+    val parecido = dominios.find { it.startsWith(dominio) } ?: return correo
+    return "$usuario@$parecido"
+}
+
+fun pedirCorreo(): String {
+    repeat(2) {
+        val texto = leerTexto("Correo (sin @ queda en gmail): ", "")
+        val correo = completarCorreo(texto)
+        // tiene que tener algo@algo.algo, no es perfecto pero sirve
+        if (Regex("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$").matches(correo)) {
+            if (correo != texto.trim()) println("  -> $correo")
+            return correo
+        }
+        println("  Ese correo no sirve, prueba de nuevo")
+    }
+    println("  Queda $CORREO_INVALIDO")
+    return CORREO_INVALIDO
 }
 
 fun registrarCliente(): Cliente {
     println("--- Datos del cliente ---")
     val nombre = leerTexto("Nombre: ", "Sin nombre")
-    val telefono = validarTelefono(leerTexto("Telefono (ej: 912345678): ", ""))
-    val correo = validarCorreo(leerTexto("Correo: ", ""))
+    val telefono = pedirTelefono()
+    val correo = pedirCorreo()
     val direccion = leerTexto("Direccion de entrega: ", "Sin direccion")
     return Cliente(nombre, telefono, correo, direccion)
 }
@@ -57,23 +97,28 @@ fun registrarCliente(): Cliente {
 fun mostrarMenu() {
     println("--- Menu ---")
     menu.forEachIndexed { i, producto -> println("  ${i + 1}. ${producto.detallarProducto()}") }
+    println("  (mas de $MINIMO_DESCUENTO pizzas = $PORCENTAJE_DESCUENTO% de descuento)")
 }
 
-// cada pizza va una vez en la lista, si pide 2 pepperoni van 2 entradas
+// antes preguntaba "que pizza" y despues "cuantas" y se confundia todo,
+// ahora pasa por cada pizza del menu y uno pone cuantas quiere (enter = ninguna)
+// en la lista va una entrada por pizza, si pide 2 pepperoni van 2 entradas
 fun armarCarrito(): List<Producto> {
     val carrito = mutableListOf<Producto>()
-    do {
-        val opcion = leerEntero("Elige una pizza (1-${menu.size}): ", 1)
-        val producto =
-            menu.getOrElse(opcion - 1) {
-                println("  Opcion invalida, se deja ${menu.first().nombre}")
-                menu.first()
-            }
-        val cantidad = leerEntero("Cantidad de ${producto.nombre}: ", 1).coerceAtLeast(1)
-        repeat(cantidad) { carrito.add(producto) }
-        println("  Llevas ${carrito.size} pizzas")
-        val otra = leerTexto("Agregar otra pizza? (s/n): ", "n").lowercase()
-    } while (otra == "s")
+    while (carrito.isEmpty()) {
+        println("--- Cuantas quieres de cada una? (enter = 0) ---")
+        for (producto in menu) {
+            val cantidad = leerEntero("  ${producto.nombre.padEnd(14)} ${pesos(producto.precio).padStart(7)}: ", 0)
+            repeat(cantidad.coerceAtLeast(0)) { carrito.add(producto) }
+        }
+        if (carrito.isEmpty()) println("  No elegiste ninguna pizza, de nuevo")
+    }
+    if (carrito.size > MINIMO_DESCUENTO) {
+        println("  Son ${carrito.size} pizzas, tienes $PORCENTAJE_DESCUENTO% de descuento")
+    } else {
+        val faltan = MINIMO_DESCUENTO + 1 - carrito.size
+        println("  Son ${carrito.size}, con $faltan mas tendrias $PORCENTAJE_DESCUENTO% de descuento")
+    }
     return carrito
 }
 
@@ -96,16 +141,20 @@ fun leerCostoEnvio(): Int {
 }
 
 // paso 4 tambien: reponer stock a mano, cantidad negativa o letras se rechazan
+// el ingrediente se puede escribir a medias (que -> queso, champ -> champinones)
 fun reabastecer(inventario: Inventario) {
     println("--- Reponer inventario (enter para saltar) ---")
-    val ingrediente = leerOpcional("Ingrediente: ") ?: return
+    println("  Hay: ${inventario.ingredientes().joinToString(", ")}")
+    val texto = leerOpcional("Ingrediente: ")?.lowercase() ?: return
+    val ingrediente = inventario.ingredientes().find { it.startsWith(texto) } ?: texto
+    if (ingrediente != texto) println("  -> $ingrediente")
     print("Cantidad a agregar de $ingrediente: ")
-    val texto = readlnOrNull()?.trim() ?: ""
+    val cantidad = readlnOrNull()?.trim() ?: ""
     try {
-        inventario.agregar(ingrediente, texto.toInt())
+        inventario.agregar(ingrediente, cantidad.toInt())
         println("  Listo, ahora hay ${inventario.cantidad(ingrediente)} de $ingrediente")
     } catch (e: NumberFormatException) {
-        println("  '$texto' no es una cantidad valida, no se agrego nada")
+        println("  '$cantidad' no es una cantidad valida, no se agrego nada")
     } catch (e: IllegalArgumentException) {
         println("  ${e.message}, no se agrego nada")
     }

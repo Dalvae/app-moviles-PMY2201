@@ -28,3 +28,5 @@ captures/
 *.swp
 .vscode/
 
+# los zip de entrega se arman fuera del repo
+*.zip

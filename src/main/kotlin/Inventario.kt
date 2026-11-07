@@ -6,6 +6,8 @@ class Inventario(
 
     fun cantidad(ingrediente: String): Int = stock[ingrediente] ?: 0
 
+    fun ingredientes(): Set<String> = stock.keys
+
     // suma lo que piden todas las pizzas, ej: 2 pepperoni + 1 napolitana usan 6 de queso
     fun necesarios(productos: List<Producto>): Map<String, Int> {
         val total = mutableMapOf<String, Int>()
