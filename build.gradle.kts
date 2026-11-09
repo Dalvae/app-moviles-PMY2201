@@ -11,6 +11,8 @@ repositories {
 }
 
 dependencies {
+    // semana 3: sin esto no funciona el reflection
+    implementation(kotlin("reflect"))
     testImplementation(kotlin("test"))
 }
 

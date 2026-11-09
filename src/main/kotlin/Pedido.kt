@@ -1,59 +1,58 @@
-enum class EstadoPedido(
-    val texto: String,
-) {
-    EN_PREPARACION("En preparacion"),
-    LISTO("Listo"),
-    EN_CAMINO("En camino"),
-    ENTREGADO("Entregado"),
-    RECHAZADO("Rechazado"),
-}
+import java.time.LocalDate
 
-const val MINIMO_DESCUENTO = 3 // mas de 3 pizzas tiene descuento
-const val PORCENTAJE_DESCUENTO = 10
-const val PORCENTAJE_IVA = 19 // los precios del menu son netos, el iva se suma al final
-
-// lo que devuelve calcularTotal, asi no tengo que calcular todo de nuevo para el resumen
-data class Totales(
-    val subtotal: Int,
-    val descuento: Int,
-    val impuesto: Int,
-    val total: Int,
-)
-
-// paso 2: total con descuento (si son mas de 3 pizzas) y despues el iva
-fun calcularTotal(
-    productos: List<Producto>,
-    costoEnvio: Int = 0,
-): Totales {
-    val subtotal = productos.sumOf { it.precio }
-    val descuento = if (productos.size > MINIMO_DESCUENTO) subtotal * PORCENTAJE_DESCUENTO / 100 else 0
-    val impuesto = (subtotal - descuento) * PORCENTAJE_IVA / 100
-    return Totales(subtotal, descuento, impuesto, subtotal - descuento + impuesto + costoEnvio)
-}
+const val PORCENTAJE_IVA = 19 // los precios del menu son netos, el iva va al final
 
 class Pedido(
-    val id: Int,
     val cliente: Cliente,
-    val productos: List<Producto>,
-    val notas: String? = null, // opcional, el cliente puede no escribir nada
-    val costoEnvio: Int = 0,
-    estadoInicial: EstadoPedido = EstadoPedido.EN_PREPARACION,
+    val productos: List<Producto>, // una entrada por unidad, 2 pepperoni = 2 entradas
+    val fecha: LocalDate = LocalDate.now(),
+    val pedidosUnidos: Int = 1, // 1 = pedido normal, 2 o mas = se armo con el operador +
 ) {
-    var estado: EstadoPedido = estadoInicial
-        private set // despues de creado solo se cambia con cambiarEstado
-    var repartidor: Repartidor? = null
+    val subtotal: Int get() = productos.sumOf { it.precio }
 
-    fun calcularTotal(): Totales = calcularTotal(productos, costoEnvio)
+    val descuentoProductos: Int get() = productos.sumOf { it.precio * it.descuento / 100 }
 
-    fun cambiarEstado(nuevo: EstadoPedido) {
-        println("  Pedido $id: ${estado.texto} -> ${nuevo.texto}")
-        estado = nuevo
-    }
+    val descuentoFecha: Int get() = if (enPromocion(fecha)) (subtotal - descuentoProductos) * DESCUENTO_PERIODO / 100 else 0
 
-    // la lista trae una entrada por pizza, aca las junto para mostrar "2 x Pepperoni"
+    val iva: Int get() = (subtotal - descuentoProductos - descuentoFecha) * PORCENTAJE_IVA / 100
+
+    val total: Int get() = subtotal - descuentoProductos - descuentoFecha + iva
+
+    // junta las entradas repetidas para mostrar "2 x Pepperoni"
     fun cantidades(): Map<Producto, Int> = productos.groupingBy { it }.eachCount()
 
-    // listo o en camino ya salio de la cocina, eso cuento como completado
-    fun estaCompletado(): Boolean =
-        estado == EstadoPedido.LISTO || estado == EstadoPedido.EN_CAMINO || estado == EstadoPedido.ENTREGADO
+    fun promocionables(): List<Producto> = cantidades().keys.filter { it.enPromocion }
+
+    val esCombinado: Boolean get() = pedidosUnidos > 1
+
+    // se queda con la fecha mas antigua para no perder la promo
+    operator fun plus(otro: Pedido): Pedido {
+        return Pedido(cliente, productos + otro.productos, minOf(fecha, otro.fecha), pedidosUnidos + otro.pedidosUnidos)
+    }
+
+    // para poder hacer val (cliente, productos, total) = pedido
+    operator fun component1() = cliente
+
+    operator fun component2() = productos
+
+    operator fun component3() = total
+
+    fun resumen(titulo: String) {
+        val combinado = if (esCombinado) " - combinado de $pedidosUnidos pedidos con +" else ""
+        println("---- $titulo ($fecha)$combinado ----")
+        println("Cliente: $cliente")
+        for ((producto, cantidad) in cantidades()) {
+            val marca = if (producto.enPromocion) "  <- promo ${producto.descuento}%" else ""
+            println("  ${producto.nombre.padEnd(14)} ${pesos(producto.precio).padStart(8)} x $cantidad$marca")
+        }
+        fun linea(etiqueta: String, monto: Int, resta: Boolean = false) {
+            val valor = (if (resta) "-" else "") + pesos(monto)
+            println("  ${etiqueta.padEnd(17)} ${valor.padStart(9)}")
+        }
+        linea("Subtotal:", subtotal)
+        if (descuentoProductos > 0) linea("Dcto productos:", descuentoProductos, resta = true)
+        if (descuentoFecha > 0) linea("Dcto $DESCUENTO_PERIODO% fechas:", descuentoFecha, resta = true)
+        linea("IVA $PORCENTAJE_IVA%:", iva)
+        linea("TOTAL:", total)
+    }
 }
