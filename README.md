@@ -19,3 +19,41 @@ Para probar rapido: opcion 8 carga datos de prueba, 3 combina dos pedidos y 7 mu
 Esta en la carpeta `PizzeriaAndroid`, se abre con Android Studio y se corre en un emulador con Run.
 
 Tiene 4 modulos: `app` (MainActivity y ViewModel), `datos` (Cliente, Producto, Pedido), `ui` (pantallas en Compose) y `utilidades` (validaciones y errores).
+
+## Android (semana 6)
+
+Se agregaron login, animaciones, menu y avisos de carga, todo con Jetpack Compose.
+
+Usuario de prueba: `admin` / `pizza123`.
+
+- Fade in al abrir la app y fade in / fade out al cambiar de pantalla, con `AnimatedVisibility` (400 ms de entrada, 250 ms de salida). La pantalla nueva espera a que la anterior termine de desaparecer.
+- Menu desplegable (`DropdownMenu`) en la barra de arriba, con iconos: nuevo cliente, nuevo pedido, productos, actualizar resumen y cerrar sesion. Las opciones que no se pueden usar quedan desactivadas.
+- `CircularProgressIndicator` y `LinearProgressIndicator` con mensaje: "Validando credenciales...", "Cargando clientes...", "Cargando pedidos...", "Generando resumen...", "Cargando productos...", "Guardando cliente..." y "Enviando pedido...".
+- Pantalla de productos con el menu y sus promociones.
+
+Como todavia no hay backend, `ServidorPizzeria` (modulo `datos`) hace de servidor. Ya tiene clientes y pedidos guardados. Al ingresar devuelve un token tipo JWT y todas las demas consultas lo piden; al cerrar sesion el token deja de servir. Cada respuesta se demora 300 ms mas 100 ms por registro que manda, asi que traer los pedidos o calcular el resumen se demora mas mientras mas productos se han vendido. El menu se trae una vez y despues sale de memoria sin esperar. Los datos se validan antes de mandarlos, asi los errores salen al tiro.
+
+Todo el estado de la app esta en `EstadoPizzeria`, que el `PizzeriaViewModel` publica con LiveData.
+
+### Pruebas
+
+Probado en emulador Pixel 8 (API 36) y en un telefono Nothing A059 (Android 16) conectado por USB:
+
+| Prueba | Resultado |
+|---|---|
+| Abrir la app | el login aparece con fade in |
+| Ingresar con campos vacios | "Completa usuario y clave" sin ir al servidor |
+| Clave incorrecta | "Validando credenciales..." y despues "Usuario o clave incorrectos" |
+| Clave correcta | fade out del login, se cargan clientes y pedidos con barra de progreso y despues se genera el resumen |
+| Teclado abierto | el boton queda visible arriba del teclado |
+| Menu, cada opcion | navega a la pantalla que corresponde con fade out / fade in |
+| Ver productos dos veces | la primera muestra "Cargando productos...", la segunda sale de memoria |
+| Pedido sin productos | "El pedido no tiene productos" |
+| Guardar pedido | boton desactivado y "Enviando pedido...", vuelve al inicio y el resumen se recalcula |
+| Correo sin @ | "El correo no tiene formato nombre@dominio.com" |
+| Guardar cliente | "Guardando cliente...", aparece en la lista y como ultimo cliente del resumen |
+| Cerrar sesion | vuelve al login con fade y se borran los datos de la pantalla |
+
+Ajuste despues de probar: con el teclado abierto el boton Ingresar quedaba tapado, se agrego `imePadding()` al login y al formulario de cliente. Tambien se bloqueo volver atras mientras se guarda un cliente o pedido, porque si se cerraba sesion en ese momento la app se caia.
+
+En el telefono el teclado ponia mayuscula y autocorregia el usuario y el correo, asi que se agrego `KeyboardOptions` a esos campos para desactivarlo, y el campo de la clave usa el teclado de claves.

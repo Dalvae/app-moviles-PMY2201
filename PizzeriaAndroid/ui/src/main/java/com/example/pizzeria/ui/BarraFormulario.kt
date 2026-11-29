@@ -11,7 +11,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 
-// barra de arriba de los formularios, con la flecha para volver
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarraFormulario(titulo: String, alVolver: () -> Unit) {

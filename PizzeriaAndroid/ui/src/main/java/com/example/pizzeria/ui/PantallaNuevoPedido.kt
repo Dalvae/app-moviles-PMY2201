@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
@@ -34,6 +37,8 @@ import com.example.pizzeria.utilidades.pesos
 fun PantallaNuevoPedido(
     clientes: List<Cliente>,
     menu: List<Producto>,
+    cargandoMenu: Boolean,
+    guardando: String?,
     alGuardar: (Cliente, List<Producto>) -> String?,
     alVolver: () -> Unit
 ) {
@@ -53,11 +58,13 @@ fun PantallaNuevoPedido(
                         Text("${carrito.size} productos")
                         Text("Subtotal ${pesos(carrito.sumOf { it.precio })}", fontWeight = FontWeight.Bold)
                     }
+                    guardando?.let { mensaje ->
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(mensaje)
+                    }
                     Button(
-                        onClick = {
-                            mensajeError = alGuardar(cliente, carrito)
-                            if (mensajeError == null) alVolver()
-                        },
+                        onClick = { mensajeError = alGuardar(cliente, carrito) },
+                        enabled = guardando == null,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Guardar pedido")
@@ -67,7 +74,10 @@ fun PantallaNuevoPedido(
         }
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 640.dp)
+                .padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Cliente", style = MaterialTheme.typography.titleMedium)
@@ -84,6 +94,9 @@ fun PantallaNuevoPedido(
             }
 
             Text("Productos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            if (cargandoMenu) {
+                MensajeCarga("Cargando productos...", Modifier.padding(vertical = 16.dp))
+            }
             for (producto in menu) {
                 val cantidad = carrito.count { it == producto }
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {

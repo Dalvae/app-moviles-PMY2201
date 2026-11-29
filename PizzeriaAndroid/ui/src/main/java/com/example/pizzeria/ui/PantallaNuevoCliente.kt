@@ -4,7 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -16,13 +21,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
-// alGuardar devuelve el mensaje de error, o null si el cliente quedo registrado
 @Composable
 fun PantallaNuevoCliente(
+    guardando: String?,
     alGuardar: (String, String, String) -> String?,
     alVolver: () -> Unit
 ) {
@@ -33,7 +40,12 @@ fun PantallaNuevoCliente(
 
     Scaffold(topBar = { BarraFormulario("Nuevo cliente", alVolver) }) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 640.dp)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(
@@ -50,7 +62,11 @@ fun PantallaNuevoCliente(
                 label = { Text("Correo") },
                 placeholder = { Text("nombre@dominio.com") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -68,11 +84,13 @@ fun PantallaNuevoCliente(
                 Text(mensaje, color = MaterialTheme.colorScheme.error)
             }
 
+            guardando?.let { mensaje ->
+                MensajeCarga(mensaje)
+            }
+
             Button(
-                onClick = {
-                    mensajeError = alGuardar(nombre, correo, telefono)
-                    if (mensajeError == null) alVolver()
-                },
+                onClick = { mensajeError = alGuardar(nombre, correo, telefono) },
+                enabled = guardando == null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Guardar cliente")
