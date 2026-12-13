@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -16,6 +18,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pizzeria.datos.Cliente
 import com.example.pizzeria.datos.Producto
+import com.example.pizzeria.utilidades.errorDireccion
 import com.example.pizzeria.utilidades.pesos
 
 @Composable
@@ -39,17 +43,20 @@ fun PantallaNuevoPedido(
     menu: List<Producto>,
     cargandoMenu: Boolean,
     guardando: String?,
-    alGuardar: (Cliente, List<Producto>) -> String?,
+    alGuardar: (Cliente, List<Producto>, String) -> String?,
     alVolver: () -> Unit
 ) {
     var cliente by remember { mutableStateOf(clientes.last()) }
     var carrito by remember { mutableStateOf(listOf<Producto>()) }
     var mensajeError by remember { mutableStateOf<String?>(null) }
+    var direccion by remember { mutableStateOf("") }
+    var direccionTocada by remember { mutableStateOf(false) }
+    val errorDeDireccion = errorDireccion(direccion)
 
     Scaffold(
         topBar = { BarraFormulario("Nuevo pedido", alVolver) },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding().imePadding()) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     mensajeError?.let { mensaje ->
                         Text(mensaje, color = MaterialTheme.colorScheme.error)
@@ -63,7 +70,10 @@ fun PantallaNuevoPedido(
                         Text(mensaje)
                     }
                     Button(
-                        onClick = { mensajeError = alGuardar(cliente, carrito) },
+                        onClick = {
+                            direccionTocada = true
+                            mensajeError = alGuardar(cliente, carrito, direccion)
+                        },
                         enabled = guardando == null,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -92,6 +102,25 @@ fun PantallaNuevoPedido(
                     }
                 }
             }
+
+            // el error sale mientras se escribe, no hay que esperar a guardar
+            OutlinedTextField(
+                value = direccion,
+                onValueChange = {
+                    direccion = it
+                    direccionTocada = true
+                    mensajeError = null
+                },
+                label = { Text("Direccion de entrega") },
+                placeholder = { Text("Ej: Los Leones 1240, Providencia") },
+                singleLine = true,
+                isError = direccionTocada && errorDeDireccion != null,
+                supportingText = {
+                    if (direccionTocada && errorDeDireccion != null) Text(errorDeDireccion)
+                    else if (direccionTocada) Text("Direccion ok")
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            )
 
             Text("Productos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             if (cargandoMenu) {

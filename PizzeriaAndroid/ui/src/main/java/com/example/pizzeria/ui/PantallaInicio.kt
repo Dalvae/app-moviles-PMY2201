@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,15 +13,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -50,11 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pizzeria.datos.Cliente
-import com.example.pizzeria.datos.Pedido
 import com.example.pizzeria.datos.Resumen
 import com.example.pizzeria.utilidades.pesos
 
@@ -62,11 +62,12 @@ import com.example.pizzeria.utilidades.pesos
 @Composable
 fun PantallaInicio(
     usuario: String?,
-    clientes: List<Cliente>,
-    pedidos: List<Pedido>,
     resumen: Resumen?,
     generandoResumen: Boolean,
     cargandoDatos: String?,
+    alVerPedidos: () -> Unit,
+    alVerClientes: () -> Unit,
+    alVerRepartidores: () -> Unit,
     alNuevoCliente: () -> Unit,
     alNuevoPedido: () -> Unit,
     alVerProductos: () -> Unit,
@@ -74,6 +75,7 @@ fun PantallaInicio(
     alCerrarSesion: () -> Unit
 ) {
     var menuAbierto by remember { mutableStateOf(false) }
+    val listo = cargandoDatos == null
 
     Scaffold(
         topBar = {
@@ -90,11 +92,11 @@ fun PantallaInicio(
                             Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                         }
                         DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                            OpcionMenu("Nuevo cliente", Icons.Default.Person, activa = cargandoDatos == null) {
+                            OpcionMenu("Nuevo cliente", Icons.Default.Person, activa = listo) {
                                 menuAbierto = false
                                 alNuevoCliente()
                             }
-                            OpcionMenu("Nuevo pedido", Icons.Default.ShoppingCart, activa = clientes.isNotEmpty() && cargandoDatos == null) {
+                            OpcionMenu("Nuevo pedido", Icons.Default.ShoppingCart, activa = listo) {
                                 menuAbierto = false
                                 alNuevoPedido()
                             }
@@ -130,15 +132,18 @@ fun PantallaInicio(
             LazyColumn(
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    TarjetaResumen(resumen, generandoResumen)
-                }
+                item { Bienvenida() }
 
                 item {
-                    TituloSeccion("Clientes", "Nuevo cliente", alNuevoCliente, activo = cargandoDatos == null)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BotonInicio("Pedidos", Icons.Default.ShoppingCart, listo, alVerPedidos, Modifier.weight(1f))
+                        BotonInicio("Clientes", Icons.Default.Person, listo, alVerClientes, Modifier.weight(1f))
+                        BotonInicio("Repartidores", Icons.Default.LocationOn, listo, alVerRepartidores, Modifier.weight(1f))
+                    }
                 }
+
                 cargandoDatos?.let { mensaje ->
                     item {
                         Column(
@@ -151,35 +156,51 @@ fun PantallaInicio(
                         }
                     }
                 }
-                if (clientes.isEmpty() && cargandoDatos == null) {
-                    item {
-                        Text(
-                            "Todavia no hay clientes registrados",
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-                items(clientes, key = { "cliente-${it.correo}" }) { cliente ->
-                    TarjetaCliente(cliente, Modifier.animateItem())
-                }
 
-                item {
-                    TituloSeccion("Pedidos", "Nuevo pedido", alNuevoPedido, activo = clientes.isNotEmpty() && cargandoDatos == null)
-                }
-                if (pedidos.isEmpty() && cargandoDatos == null) {
-                    item {
-                        Text(
-                            "Todavia no hay pedidos",
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-                itemsIndexed(pedidos, key = { i, _ -> "pedido-$i" }) { _, pedido ->
-                    TarjetaPedido(pedido, Modifier.animateItem())
-                }
+                item { TarjetaResumen(resumen, generandoResumen) }
             }
+        }
+    }
+}
+
+@Composable
+fun Bienvenida() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.logo_pizzeria),
+                contentDescription = "Logo de la pizzeria",
+                modifier = Modifier.size(80.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Pizzeria", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "Toma pedidos, despachalos con un repartidor y la app le avisa al cliente cuando su pizza va en camino y cuando llega.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BotonInicio(texto: String, icono: ImageVector, activo: Boolean, alPresionar: () -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalButton(
+        onClick = alPresionar,
+        enabled = activo,
+        modifier = modifier.height(72.dp),
+        contentPadding = PaddingValues(4.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icono, contentDescription = null)
+            Text(texto, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -285,25 +306,6 @@ fun TarjetaCliente(cliente: Cliente, modifier: Modifier = Modifier) {
                 Text(cliente.nombre, fontWeight = FontWeight.Bold)
                 Text(cliente.correo, style = MaterialTheme.typography.bodyMedium)
                 Text(cliente.telefono, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
-
-@Composable
-fun TarjetaPedido(pedido: Pedido, modifier: Modifier = Modifier) {
-    OutlinedCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(pedido.cliente.nombre, fontWeight = FontWeight.Bold)
-                Text("${pedido.fecha}", style = MaterialTheme.typography.bodyMedium)
-            }
-            for ((producto, cantidad) in pedido.cantidades()) {
-                Text("$cantidad x ${producto.nombre}", style = MaterialTheme.typography.bodyMedium)
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Total con IVA")
-                Text(pesos(pedido.total), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
         }
     }

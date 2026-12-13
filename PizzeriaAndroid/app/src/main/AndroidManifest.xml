@@ -2,6 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- permiso propio que tienen que pedir las otras apps para leer los pedidos -->
+    <permission
+        android:name="com.example.pizzeria.permiso.LEER_PEDIDOS"
+        android:label="Leer los pedidos de la pizzeria"
+        android:protectionLevel="normal" />
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -23,6 +34,49 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- se abre desde el inicio y tambien desde el enlace de confirmacion pizzeria://pedido/3 -->
+        <activity
+            android:name=".PedidosActivity"
+            android:exported="true"
+            android:label="Pedidos"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="pedido"
+                    android:scheme="pizzeria" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".RepartidoresActivity"
+            android:exported="false"
+            android:label="Repartidores" />
+
+        <service
+            android:name=".SeguimientoPedidoService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <provider
+            android:name=".PedidosProvider"
+            android:authorities="com.example.pizzeria.pedidos"
+            android:exported="true"
+            android:readPermission="com.example.pizzeria.permiso.LEER_PEDIDOS" />
+
+        <!-- desde android 7 este evento solo llega si se registra en codigo, por eso tambien se registra en MainActivity -->
+        <receiver
+            android:name=".RedWifiReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.net.conn.CONNECTIVITY_CHANGE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

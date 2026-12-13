@@ -15,6 +15,15 @@ fun formatearTelefono(texto: String): String? {
     return "+56 (${numeros.take(2)}) ${numeros.substring(2, 5)}-${numeros.substring(5)}"
 }
 
+// devuelve el problema de la direccion o null si esta bien, asi el formulario lo muestra mientras se escribe
+fun errorDireccion(texto: String): String? {
+    val limpio = texto.trim()
+    if (limpio.length < 5) return "Escribe la calle y el numero"
+    if (!limpio.any { it.isLetter() }) return "Falta el nombre de la calle"
+    if (!limpio.any { it.isDigit() }) return "Falta el numero de la casa o depto"
+    return null
+}
+
 val CANTIDAD_PERMITIDA = 1..100
 
 fun cantidadValida(cantidad: Int): Boolean = cantidad in CANTIDAD_PERMITIDA

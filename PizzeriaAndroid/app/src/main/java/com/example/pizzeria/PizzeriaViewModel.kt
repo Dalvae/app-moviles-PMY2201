@@ -5,8 +5,9 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pizzeria.datos.Cliente
+import com.example.pizzeria.datos.EstadoPedido
 import com.example.pizzeria.datos.Pedido
-import com.example.pizzeria.datos.Pizzeria
+import com.example.pizzeria.datos.PizzeriaCompartida
 import com.example.pizzeria.datos.Producto
 import com.example.pizzeria.datos.Resumen
 import com.example.pizzeria.utilidades.DatoInvalidoException
@@ -31,14 +32,20 @@ data class EstadoPizzeria(
 
 class PizzeriaViewModel : ViewModel() {
 
-    private val pizzeria = Pizzeria()
+    private val pizzeria = PizzeriaCompartida.pizzeria
 
-    private val _estado = MutableLiveData(EstadoPizzeria())
+    private val _estado = MutableLiveData(EstadoPizzeria(clientes = pizzeria.clientes(), pedidos = pizzeria.pedidos()))
     val estado: LiveData<EstadoPizzeria> = _estado
 
     private var trabajoResumen: Job? = null
     private var trabajoSesion: Job? = null
     private var trabajoGuardado: Job? = null
+
+    init {
+        viewModelScope.launch {
+            pizzeria.pedidosEnVivo.collect { _estado.value = actual().copy(pedidos = it) }
+        }
+    }
 
     private fun actual() = _estado.value ?: EstadoPizzeria()
 
@@ -100,24 +107,48 @@ class PizzeriaViewModel : ViewModel() {
         return null
     }
 
-    fun agregarPedido(cliente: Cliente, productos: List<Producto>, alTerminar: () -> Unit): String? {
+    fun agregarPedido(cliente: Cliente, productos: List<Producto>, direccion: String, alTerminar: () -> Unit): String? {
         if (actual().guardando != null) return null
         var pedido: Pedido? = null
-        val error = intentar { pedido = pizzeria.validarPedido(cliente, productos) }
+        val error = intentar { pedido = pizzeria.validarPedido(cliente, productos, direccion) }
         val nuevo = pedido ?: return error
         trabajoGuardado = viewModelScope.launch {
             _estado.value = actual().copy(guardando = "Enviando pedido...")
-            pizzeria.agregarPedido(nuevo)
+            val errorServidor = intentarEnServidor { pizzeria.agregarPedido(nuevo) }
             _estado.value = actual().copy(guardando = null)
-            actualizarListas()
+            if (errorServidor != null) return@launch sesionExpirada(errorServidor)
             alTerminar()
-            generarResumen()
         }
         return null
     }
 
+    fun cambiarEstado(id: Int, estado: EstadoPedido, alTerminar: (Pedido) -> Unit = {}) {
+        if (actual().guardando != null) return
+        viewModelScope.launch {
+            _estado.value = actual().copy(guardando = "Actualizando pedido #$id...")
+            var actualizado: Pedido? = null
+            val error = intentarEnServidor { actualizado = pizzeria.cambiarEstado(id, estado) }
+            _estado.value = actual().copy(guardando = null)
+            if (error != null) return@launch sesionExpirada(error)
+            actualizado?.let(alTerminar)
+        }
+    }
+
+    // cuando vuelve el wifi se traen de nuevo los pedidos del servidor
+    fun sincronizar() {
+        if (!pizzeria.haySesion()) return
+        viewModelScope.launch {
+            _estado.value = actual().copy(cargandoDatos = "Sincronizando pedidos...")
+            val error = intentarEnServidor { pizzeria.cargarPedidos() }
+            _estado.value = actual().copy(cargandoDatos = null)
+            if (error != null) return@launch sesionExpirada(error)
+            generarResumen()
+        }
+    }
+
     // si ya habia uno calculandose se cancela
     fun generarResumen() {
+        if (!pizzeria.haySesion()) return
         trabajoResumen?.cancel()
         trabajoResumen = viewModelScope.launch {
             _estado.value = actual().copy(cargandoResumen = true)

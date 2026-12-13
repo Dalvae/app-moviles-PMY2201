@@ -10,10 +10,21 @@ const val DESCUENTO_PERIODO = 10
 
 fun enPromocion(fecha: LocalDate): Boolean = fecha in PROMO_DESDE..PROMO_HASTA
 
-class Pedido(
+enum class EstadoPedido(val texto: String) {
+    PREPARANDO("En preparacion"),
+    EN_CAMINO("En camino"),
+    ENTREGADO("Entregado"),
+    CANCELADO("Cancelado"),
+}
+
+data class Pedido(
     val cliente: Cliente,
     val productos: List<Producto>, // una entrada por unidad, 2 pepperoni = 2 entradas
+    val direccion: String,
     val fecha: LocalDate = LocalDate.now(),
+    val id: Int = 0, // lo pone el servidor al guardar
+    val estado: EstadoPedido = EstadoPedido.PREPARANDO,
+    val repartidor: String? = null,
 ) {
     val subtotal: Int get() = productos.sumOf { it.precio }
 
