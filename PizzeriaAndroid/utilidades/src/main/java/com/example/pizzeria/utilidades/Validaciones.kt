@@ -27,3 +27,32 @@ fun errorDireccion(texto: String): String? {
 val CANTIDAD_PERMITIDA = 1..100
 
 fun cantidadValida(cantidad: Int): Boolean = cantidad in CANTIDAD_PERMITIDA
+
+const val LARGO_MINIMO_CLAVE = 6
+
+fun errorClave(clave: String): String? {
+    if (clave.length < LARGO_MINIMO_CLAVE) return "La clave tiene que tener al menos $LARGO_MINIMO_CLAVE caracteres"
+    if (!clave.any { it.isLetter() } || !clave.any { it.isDigit() }) return "La clave tiene que tener letras y numeros"
+    return null
+}
+
+// las de abajo devuelven el error de cada campo o null, para mostrarlo debajo del campo en el formulario
+fun errorNombre(texto: String): String? {
+    val limpio = texto.trim()
+    if (limpio.isEmpty()) return "Falta el nombre"
+    if (limpio.length < 3) return "El nombre es muy corto"
+    if (!limpio.all { it.isLetter() || it == ' ' || it == '\'' || it == '-' }) return "El nombre solo puede tener letras"
+    return null
+}
+
+fun errorCorreo(texto: String): String? {
+    if (texto.isBlank()) return "Falta el correo"
+    if (!correoValido(texto)) return "El correo no tiene formato nombre@dominio.com"
+    return null
+}
+
+fun errorTelefono(texto: String): String? {
+    if (texto.isBlank()) return "Falta el telefono"
+    if (formatearTelefono(texto) == null) return "El telefono tiene que tener 9 numeros"
+    return null
+}

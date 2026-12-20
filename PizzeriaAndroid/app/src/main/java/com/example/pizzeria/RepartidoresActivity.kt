@@ -7,13 +7,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
-import com.example.pizzeria.datos.PizzeriaCompartida
 import com.example.pizzeria.ui.PantallaRepartidores
 import com.example.pizzeria.ui.theme.PizzeriaTheme
+import com.example.pizzeria.viewmodel.PedidosViewModel
 
 class RepartidoresActivity : ComponentActivity() {
 
-    private val pizzeriaViewModel: PizzeriaViewModel by viewModels()
+    private val pedidosViewModel: PedidosViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,10 +21,10 @@ class RepartidoresActivity : ComponentActivity() {
         setContent {
             PizzeriaTheme {
                 // los pedidos llegan en vivo, cuando el servicio entrega uno el repartidor queda disponible
-                val estado by pizzeriaViewModel.estado.observeAsState(EstadoPizzeria())
+                val pedidos by pedidosViewModel.pedidos.observeAsState(emptyList())
                 PantallaRepartidores(
-                    repartidores = PizzeriaCompartida.pizzeria.repartidores(),
-                    pedidos = estado.pedidos,
+                    repartidores = pedidosViewModel.repartidores(),
+                    pedidos = pedidos,
                     alVolver = ::finish
                 )
             }

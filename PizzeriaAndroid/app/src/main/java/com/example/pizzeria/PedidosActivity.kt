@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,72 +21,108 @@ import androidx.core.content.ContextCompat
 import com.example.pizzeria.datos.EstadoPedido
 import com.example.pizzeria.datos.Pedido
 import com.example.pizzeria.datos.PizzeriaCompartida
-import com.example.pizzeria.ui.PantallaNuevoPedido
+import com.example.pizzeria.ui.PantallaFormularioPedido
 import com.example.pizzeria.ui.PantallaPedidos
 import com.example.pizzeria.ui.TransicionPantalla
+import com.example.pizzeria.servicios.PedidosProvider
+import com.example.pizzeria.servicios.SeguimientoPedidoService
 import com.example.pizzeria.ui.theme.PizzeriaTheme
+import com.example.pizzeria.viewmodel.PedidosViewModel
 import com.example.pizzeria.utilidades.pesos
 
 class PedidosActivity : ComponentActivity() {
 
-    private val pizzeriaViewModel: PizzeriaViewModel by viewModels()
+    private val pedidosViewModel: PedidosViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // si llega por el enlace y no hay sesion, primero hay que ingresar
-        if (!PizzeriaCompartida.pizzeria.haySesion()) {
-            Toast.makeText(this, "Primero ingresa con tu usuario", Toast.LENGTH_LONG).show()
+        // si llega por el enlace y no hay sesion del personal, primero hay que ingresar
+        if (!PizzeriaCompartida.pizzeria.esPersonal()) {
+            Toast.makeText(this, "Primero ingresa con un usuario del personal", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, MainActivity::class.java))
             finish()
             return
         }
 
         enableEdgeToEdge()
-        pizzeriaViewModel.cargarProductos()
+        pedidosViewModel.cargarMenu()
         val abrirFormulario = intent.getBooleanExtra(EXTRA_FORMULARIO, false)
         // pizzeria://pedido/3 -> 3
         val idEnlace = intent.data?.lastPathSegment?.toIntOrNull()
 
         setContent {
             PizzeriaTheme {
-                val estado by pizzeriaViewModel.estado.observeAsState(EstadoPizzeria())
+                val pedidos by pedidosViewModel.pedidos.observeAsState(emptyList())
+                val clientes by pedidosViewModel.clientes.observeAsState(emptyList())
+                val actividades by pedidosViewModel.actividades.observeAsState(emptyList())
+                val menu by pedidosViewModel.menu.observeAsState(emptyList())
+                val cargandoMenu by pedidosViewModel.cargandoMenu.observeAsState(false)
+                val guardando by pedidosViewModel.guardando.observeAsState()
+                val mensaje by pedidosViewModel.mensaje.observeAsState()
                 var enFormulario by rememberSaveable { mutableStateOf(abrirFormulario) }
-                val volverALista = { if (estado.guardando == null) enFormulario = false }
+                var editando by rememberSaveable { mutableStateOf<Int?>(null) }
+                val volverALista = {
+                    if (guardando == null) {
+                        enFormulario = false
+                        editando = null
+                    }
+                }
                 BackHandler(enabled = enFormulario) { volverALista() }
 
                 val aviso = idEnlace?.let { id ->
-                    val pedido = estado.pedidos.find { it.id == id }
+                    val pedido = pedidos.find { it.id == id }
                     if (pedido != null) "Abriste el enlace del pedido #$id: ${pedido.estado.texto}" else "El pedido #$id no existe"
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     TransicionPantalla(visible = !enFormulario) {
                         PantallaPedidos(
-                            pedidos = estado.pedidos,
-                            guardando = estado.guardando,
+                            pedidos = pedidos,
+                            repartidores = pedidosViewModel.repartidores(),
+                            actividades = actividades,
+                            guardando = guardando,
+                            mensaje = mensaje,
                             avisoEnlace = aviso,
-                            alNuevoPedido = { enFormulario = true },
-                            alDespachar = { pedido ->
-                                pizzeriaViewModel.cambiarEstado(pedido.id, EstadoPedido.EN_CAMINO) { iniciarSeguimiento(it) }
+                            alNuevoPedido = {
+                                editando = null
+                                enFormulario = true
                             },
-                            alCancelar = { pedido -> pizzeriaViewModel.cambiarEstado(pedido.id, EstadoPedido.CANCELADO) },
+                            alCambiarEstado = { pedido, nuevo ->
+                                pedidosViewModel.cambiarEstado(pedido.id, nuevo) {
+                                    if (nuevo == EstadoPedido.EN_CAMINO) iniciarSeguimiento(it)
+                                }
+                            },
+                            alAsignar = { pedido, repartidor -> pedidosViewModel.asignarRepartidor(pedido.id, repartidor) },
+                            alEditar = { pedido ->
+                                editando = pedido.id
+                                enFormulario = true
+                            },
+                            alEliminar = pedidosViewModel::eliminarPedido,
                             alCompartir = ::compartir,
                             alExportar = ::exportar,
+                            alMostrarMensaje = pedidosViewModel::limpiarMensaje,
                             alVolver = ::finish
                         )
                     }
-                    TransicionPantalla(visible = enFormulario && estado.clientes.isNotEmpty()) {
-                        PantallaNuevoPedido(
-                            clientes = estado.clientes,
-                            menu = estado.productos,
-                            cargandoMenu = estado.cargandoProductos,
-                            guardando = estado.guardando,
-                            alGuardar = { cliente, productos, direccion ->
-                                pizzeriaViewModel.agregarPedido(cliente, productos, direccion) { enFormulario = false }
-                            },
-                            alVolver = volverALista
-                        )
+                    TransicionPantalla(visible = enFormulario && clientes.isNotEmpty()) {
+                        val pedido = editando?.let { id -> pedidos.find { it.id == id } }
+                        key(editando) {
+                            PantallaFormularioPedido(
+                                pedido = pedido,
+                                clientes = clientes,
+                                menu = menu,
+                                cargandoMenu = cargandoMenu,
+                                guardando = guardando,
+                                alGuardar = { cliente, productos, direccion, tamano, entrega, notas ->
+                                    pedidosViewModel.guardarPedido(editando, cliente, productos, direccion, tamano, entrega, notas) {
+                                        enFormulario = false
+                                        editando = null
+                                    }
+                                },
+                                alVolver = volverALista
+                            )
+                        }
                     }
                 }
             }

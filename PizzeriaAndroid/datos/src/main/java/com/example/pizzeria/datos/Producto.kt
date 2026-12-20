@@ -27,19 +27,21 @@ open class Producto(
     override fun hashCode(): Int = Objects.hash(nombre.lowercase(), categoria)
 }
 
-class Pizza(nombre: String, precio: Int, descuento: Int = 0) : Producto(nombre, precio, Categoria.PIZZA, descuento)
+class Pizza(nombre: String, precio: Int, val ingredientes: List<String>, descuento: Int = 0) : Producto(nombre, precio, Categoria.PIZZA, descuento)
 
 class Bebida(nombre: String, precio: Int, val litros: Double) : Producto(nombre, precio, Categoria.BEBIDA)
 
 class IngredienteExtra(nombre: String, precio: Int, descuento: Int = 0) : Producto(nombre, precio, Categoria.INGREDIENTE, descuento)
 
 class Menu {
-    val pepperoni = Pizza("Pepperoni", 8990, descuento = 20)
-    val cuatroQuesos = Pizza("Cuatro Quesos", 9990)
-    val napolitana = Pizza("Napolitana", 8490, descuento = 15)
-    val vegetariana = Pizza("Vegetariana", 8790)
+    val pepperoni = Pizza("Pepperoni", 8990, listOf("Salsa de tomate", "Mozzarella", "Pepperoni"), descuento = 20)
+    val cuatroQuesos = Pizza("Cuatro Quesos", 9990, listOf("Mozzarella", "Parmesano", "Gouda", "Azul"))
+    val napolitana = Pizza("Napolitana", 8490, listOf("Salsa de tomate", "Mozzarella", "Tomate", "Oregano"), descuento = 15)
+    val vegetariana = Pizza("Vegetariana", 8790, listOf("Salsa de tomate", "Mozzarella", "Pimenton", "Champinon", "Aceituna"))
     val bebida = Bebida("Bebida 1.5 L", 2490, 1.5)
     val quesoExtra = IngredienteExtra("Queso extra", 1500, descuento = 50)
 
     val todo: List<Producto> = listOf(pepperoni, cuatroQuesos, napolitana, vegetariana, bebida, quesoExtra)
+
+    val promociones: List<Producto> get() = todo.filter { it.enPromocion }
 }

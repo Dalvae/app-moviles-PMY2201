@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -39,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,7 +52,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.pizzeria.datos.Cliente
 import com.example.pizzeria.datos.Resumen
 import com.example.pizzeria.utilidades.pesos
 
@@ -68,6 +65,7 @@ fun PantallaInicio(
     alVerPedidos: () -> Unit,
     alVerClientes: () -> Unit,
     alVerRepartidores: () -> Unit,
+    alVerActividades: () -> Unit,
     alNuevoCliente: () -> Unit,
     alNuevoPedido: () -> Unit,
     alVerProductos: () -> Unit,
@@ -104,6 +102,10 @@ fun PantallaInicio(
                                 menuAbierto = false
                                 alVerProductos()
                             }
+                            OpcionMenu("Registro de actividades", Icons.Default.DateRange) {
+                                menuAbierto = false
+                                alVerActividades()
+                            }
                             HorizontalDivider()
                             OpcionMenu("Actualizar resumen", Icons.Default.Refresh, activa = !generandoResumen) {
                                 menuAbierto = false
@@ -137,10 +139,15 @@ fun PantallaInicio(
                 item { Bienvenida() }
 
                 item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotonInicio("Pedidos", Icons.Default.ShoppingCart, listo, alVerPedidos, Modifier.weight(1f))
-                        BotonInicio("Clientes", Icons.Default.Person, listo, alVerClientes, Modifier.weight(1f))
-                        BotonInicio("Repartidores", Icons.Default.LocationOn, listo, alVerRepartidores, Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BotonInicio("Pedidos", Icons.Default.ShoppingCart, listo, alVerPedidos, Modifier.weight(1f))
+                            BotonInicio("Clientes", Icons.Default.Person, listo, alVerClientes, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BotonInicio("Repartidores", Icons.Default.LocationOn, listo, alVerRepartidores, Modifier.weight(1f))
+                            BotonInicio("Actividades", Icons.Default.DateRange, true, alVerActividades, Modifier.weight(1f))
+                        }
                     }
                 }
 
@@ -182,7 +189,7 @@ fun Bienvenida() {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Pizzeria", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "Toma pedidos, despachalos con un repartidor y la app le avisa al cliente cuando su pizza va en camino y cuando llega.",
+                    "Toma pedidos, asignalos a un repartidor y la app le avisa al cliente cuando su pizza va en camino, cuando esta por llegar y cuando llega.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -284,29 +291,5 @@ fun TituloSeccion(titulo: String, textoBoton: String, alPresionar: () -> Unit, a
     ) {
         Text(titulo, style = MaterialTheme.typography.titleLarge)
         FilledTonalButton(onClick = alPresionar, enabled = activo) { Text("+ $textoBoton") }
-    }
-}
-
-@Composable
-fun TarjetaCliente(cliente: Cliente, modifier: Modifier = Modifier) {
-    OutlinedCard(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // circulo con la inicial del nombre
-            Box(
-                modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(cliente.nombre.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-            }
-            Column {
-                Text(cliente.nombre, fontWeight = FontWeight.Bold)
-                Text(cliente.correo, style = MaterialTheme.typography.bodyMedium)
-                Text(cliente.telefono, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
     }
 }

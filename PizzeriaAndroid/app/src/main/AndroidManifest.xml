@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
+        android:name=".PizzeriaApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -59,19 +60,19 @@
             android:label="Repartidores" />
 
         <service
-            android:name=".SeguimientoPedidoService"
+            android:name=".servicios.SeguimientoPedidoService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
         <provider
-            android:name=".PedidosProvider"
+            android:name=".servicios.PedidosProvider"
             android:authorities="com.example.pizzeria.pedidos"
             android:exported="true"
             android:readPermission="com.example.pizzeria.permiso.LEER_PEDIDOS" />
 
         <!-- desde android 7 este evento solo llega si se registra en codigo, por eso tambien se registra en MainActivity -->
         <receiver
-            android:name=".RedWifiReceiver"
+            android:name=".servicios.RedWifiReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.net.conn.CONNECTIVITY_CHANGE" />

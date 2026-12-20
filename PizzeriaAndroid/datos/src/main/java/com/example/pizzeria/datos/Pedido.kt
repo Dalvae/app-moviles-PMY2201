@@ -17,6 +17,19 @@ enum class EstadoPedido(val texto: String) {
     CANCELADO("Cancelado"),
 }
 
+// el precio del menu es de la mediana, las otras suben o bajan por cada pizza
+enum class Tamano(val texto: String, val ajuste: Int) {
+    PERSONAL("Personal", -2000),
+    MEDIANA("Mediana", 0),
+    FAMILIAR("Familiar", 3500),
+}
+
+enum class PreferenciaEntrega(val texto: String) {
+    LO_ANTES_POSIBLE("Lo antes posible"),
+    LLAMAR("Llamar al llegar"),
+    SIN_CONTACTO("Sin contacto, dejar en conserjeria"),
+}
+
 data class Pedido(
     val cliente: Cliente,
     val productos: List<Producto>, // una entrada por unidad, 2 pepperoni = 2 entradas
@@ -25,8 +38,15 @@ data class Pedido(
     val id: Int = 0, // lo pone el servidor al guardar
     val estado: EstadoPedido = EstadoPedido.PREPARANDO,
     val repartidor: String? = null,
+    val tamano: Tamano = Tamano.MEDIANA,
+    val entrega: PreferenciaEntrega = PreferenciaEntrega.LO_ANTES_POSIBLE,
+    val notas: String = "",
+    val creadoEn: Long = System.currentTimeMillis(),
+    val llegaA: Long? = null, // hora estimada de entrega cuando va en camino
 ) {
-    val subtotal: Int get() = productos.sumOf { it.precio }
+    val pizzas: Int get() = productos.count { it.categoria == Categoria.PIZZA }
+
+    val subtotal: Int get() = productos.sumOf { it.precio } + pizzas * tamano.ajuste
 
     val descuentoProductos: Int get() = productos.sumOf { it.precio * it.descuento / 100 }
 
@@ -36,6 +56,10 @@ data class Pedido(
 
     val total: Int get() = subtotal - descuentoProductos - descuentoFecha + iva
 
+    val enCurso: Boolean get() = estado == EstadoPedido.PREPARANDO || estado == EstadoPedido.EN_CAMINO
+
     // junta las entradas repetidas para mostrar "2 x Pepperoni"
     fun cantidades(): Map<Producto, Int> = productos.groupingBy { it }.eachCount()
+
+    fun ingredientes(): List<String> = productos.filterIsInstance<Pizza>().flatMap { it.ingredientes }.distinct()
 }

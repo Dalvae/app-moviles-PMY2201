@@ -1,4 +1,4 @@
-package com.example.pizzeria
+package com.example.pizzeria.servicios
 
 import android.content.BroadcastReceiver
 import android.content.Context

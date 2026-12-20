@@ -1,19 +1,13 @@
 package com.example.pizzeria.datos
 
-import java.util.Objects
-
 data class Cliente(
     val nombre: String,
     val correo: String,
     val telefono: String,
+    val direccion: String = "",
+    val preferencias: String = "",
+    val id: Int = 0, // lo pone el servidor al guardar
 ) {
-    // mismo nombre y correo = mismo cliente, el telefono puede cambiar
-    override fun equals(other: Any?): Boolean {
-        if (other is Cliente) {
-            return nombre.equals(other.nombre, ignoreCase = true) && correo.equals(other.correo, ignoreCase = true)
-        }
-        return false
-    }
-
-    override fun hashCode(): Int = Objects.hash(nombre.lowercase(), correo.lowercase())
+    // el correo no se repite, con eso se sabe si ya estaba registrado
+    fun mismoCorreo(otro: Cliente): Boolean = correo.equals(otro.correo, ignoreCase = true)
 }
